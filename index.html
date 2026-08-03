@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1220">
+<title>nyfe timer</title>
+<style>
+  :root {
+    --bg: #0B1220;
+    --panel: #101a2c;
+    --panel-2: #14203a;
+    --line: rgba(255,255,255,.09);
+    --line-strong: rgba(255,255,255,.16);
+    --text: #e8ecf4;
+    --muted: #8894aa;
+    --muted-2: #5f6b80;
+    --gold: #C08542;
+    --gold-hi: #d9a05f;
+    --danger: #d4685e;
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 28px 20px 60px; }
+
+  /* ---------- header ---------- */
+  header {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 24px;
+  }
+  .mark {
+    width: 22px; height: 22px; flex: none;
+    border: 2px solid var(--gold); border-radius: 50%;
+    position: relative;
+  }
+  .mark::after {
+    content: ""; position: absolute; left: 50%; top: 50%;
+    width: 2px; height: 6px; background: var(--gold);
+    transform-origin: bottom center; transform: translate(-50%,-100%);
+  }
+  .brand { font-size: 15px; letter-spacing: .01em; }
+  .brand b { font-weight: 600; }
+  .brand span { color: var(--muted); }
+  .spacer { flex: 1; }
+
+  .ghost {
+    background: transparent; border: 1px solid var(--line);
+    color: var(--muted); padding: 6px 11px; border-radius: 8px;
+    font-size: 13px; transition: .12s;
+  }
+  .ghost:hover { color: var(--text); border-color: var(--line-strong); background: rgba(255,255,255,.03); }
+
+  /* ---------- layout ---------- */
+  .cols { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 18px; align-items: start; }
+  @media (max-width: 880px) { .cols { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px;
+  }
+  .card + .card { margin-top: 18px; }
+
+  .card-head {
+    display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px;
+  }
+  .card-title { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+  /* ---------- stopwatch ---------- */
+  .clock {
+    font-size: clamp(44px, 9vw, 62px);
+    font-weight: 300;
+    letter-spacing: -.02em;
+    line-height: 1.05;
+    margin: 6px 0 2px;
+    font-feature-settings: "tnum" 1;
+  }
+  .clock .ms { font-size: .42em; color: var(--muted); margin-left: 1px; }
+  .clock.live { color: var(--gold-hi); }
+
+  .label-input {
+    width: 100%; background: transparent; border: none; outline: none;
+    border-bottom: 1px solid var(--line); padding: 7px 1px; margin-bottom: 16px;
+    color: var(--text); font-size: 14px;
+  }
+  .label-input::placeholder { color: var(--muted-2); }
+  .label-input:focus { border-bottom-color: var(--gold); }
+
+  .controls { display: flex; gap: 9px; margin-top: 16px; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid transparent; border-radius: 8px;
+    padding: 10px 18px; font-size: 14px; font-weight: 500; transition: .12s;
+  }
+  .btn-primary { background: var(--gold); color: #16120a; }
+  .btn-primary:hover { background: var(--gold-hi); }
+  .btn-line { background: transparent; border-color: var(--line-strong); color: var(--text); }
+  .btn-line:hover { background: rgba(255,255,255,.05); }
+  .btn-quiet { background: transparent; color: var(--muted); }
+  .btn-quiet:hover { color: var(--danger); }
+  .btn[disabled] { opacity: .32; pointer-events: none; }
+
+  .hint { color: var(--muted-2); font-size: 12px; margin-top: 14px; }
+  .hint kbd {
+    font: inherit; font-size: 11px; border: 1px solid var(--line);
+    border-radius: 4px; padding: 1px 5px; color: var(--muted);
+  }
+
+  /* ---------- stats ---------- */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border-radius: var(--radius); overflow: hidden; }
+  .stat { background: var(--panel); padding: 14px 16px; }
+  .stat .k { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .stat .v { font-size: 21px; margin-top: 3px; font-weight: 400; }
+  .stat .v.zero { color: var(--muted-2); }
+
+  /* ---------- calendar ---------- */
+  .cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .cal-month { font-size: 15px; font-weight: 600; }
+  .cal-total { color: var(--muted); font-size: 13px; }
+  .nav { background: transparent; border: 1px solid var(--line); color: var(--muted);
+         width: 28px; height: 28px; border-radius: 7px; line-height: 1; }
+  .nav:hover { color: var(--text); border-color: var(--line-strong); }
+
+  .dow, .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .dow div { text-align: center; font-size: 11px; color: var(--muted-2); padding-bottom: 6px; letter-spacing: .05em; }
+  .day {
+    position: relative; aspect-ratio: 1/.86; border: 1px solid transparent;
+    border-radius: 7px; background: rgba(255,255,255,.025);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; padding: 2px; transition: .12s;
+  }
+  .day.blank { background: transparent; pointer-events: none; }
+  .day .n { font-size: 13px; color: var(--muted); }
+  .day .t { font-size: 10px; color: var(--gold-hi); letter-spacing: -.01em; }
+  .day:hover { border-color: var(--line-strong); }
+  .day.has .n { color: var(--text); }
+  .day.today .n { color: var(--gold); font-weight: 600; }
+  .day.today::after {
+    content: ""; position: absolute; bottom: 4px; width: 3px; height: 3px;
+    border-radius: 50%; background: var(--gold);
+  }
+  .day.sel { border-color: var(--gold); background: rgba(192,133,66,.12); }
+  .day.future .n { color: var(--muted-2); }
+
+  /* ---------- day detail ---------- */
+  .day-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+  .day-date { font-size: 15px; font-weight: 600; }
+  .day-total { font-size: 15px; color: var(--gold-hi); }
+
+  .entries { list-style: none; margin: 0; padding: 0; }
+  .entry {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 0; border-top: 1px solid var(--line);
+  }
+  .entry .txt { flex: 1; min-width: 0; }
+  .entry .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .entry .name.none { color: var(--muted-2); font-style: italic; }
+  .entry .when { font-size: 11px; color: var(--muted-2); margin-top: 1px; }
+  .entry .dur { color: var(--gold-hi); font-size: 14px; white-space: nowrap; }
+  .entry .acts { display: flex; gap: 2px; opacity: 0; transition: .12s; }
+  .entry:hover .acts, .entry:focus-within .acts { opacity: 1; }
+  .icon {
+    background: transparent; border: none; color: var(--muted-2);
+    padding: 4px 6px; border-radius: 6px; font-size: 12px;
+  }
+  .icon:hover { color: var(--text); background: rgba(255,255,255,.06); }
+  .icon.del:hover { color: var(--danger); }
+
+  .empty { color: var(--muted-2); font-size: 13px; padding: 14px 0; border-top: 1px solid var(--line); }
+
+  .addrow { display: flex; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .addrow input {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px;
+    padding: 8px 10px; outline: none; min-width: 0;
+  }
+  .addrow input:focus { border-color: var(--gold); }
+  .addrow .f-name { flex: 1; }
+  .addrow .f-dur { width: 92px; }
+  .addrow button { padding: 8px 14px; border-radius: 7px; border: 1px solid var(--line-strong); background: transparent; }
+  .addrow button:hover { background: rgba(255,255,255,.05); }
+
+  .edit-form { display: flex; gap: 8px; width: 100%; }
+  .edit-form input { background: var(--panel-2); border: 1px solid var(--gold); border-radius: 7px; padding: 6px 9px; outline: none; min-width: 0; }
+  .edit-form .e-name { flex: 1; }
+  .edit-form .e-dur { width: 88px; }
+
+  /* ---------- recent days ---------- */
+  .recent { list-style: none; margin: 0; padding: 0; }
+  .recent li {
+    display: flex; justify-content: space-between; gap: 10px;
+    padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px;
+  }
+  .recent li:first-child { border-top: none; }
+  .recent .d { color: var(--muted); }
+  .recent .v { color: var(--gold-hi); }
+  .recent li.pick { cursor: pointer; }
+  .recent li.pick:hover .d { color: var(--text); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 14px);
+    background: var(--panel-2); border: 1px solid var(--line-strong);
+    padding: 9px 16px; border-radius: 9px; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: .18s;
+  }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="mark"></div>
+    <div class="brand"><b>nyfe</b> <span>timer</span></div>
+    <div class="spacer"></div>
+    <button class="ghost" id="btn-export">Export</button>
+    <button class="ghost" id="btn-import">Import</button>
+    <input type="file" id="file-import" accept=".json,application/json" hidden>
+  </header>
+
+  <div class="cols">
+    <!-- LEFT -->
+    <div>
+      <div class="card">
+        <input class="label-input" id="label" placeholder="What are you working on? (optional)" autocomplete="off">
+        <div class="clock" id="clock">0:00:00<span class="ms">.0</span></div>
+        <div class="controls">
+          <button class="btn btn-primary" id="btn-main">Start</button>
+          <button class="btn btn-line" id="btn-save" disabled>Save</button>
+          <button class="btn btn-quiet" id="btn-discard" disabled>Discard</button>
+        </div>
+        <div class="hint"><kbd>Space</kbd> start / pause &nbsp; <kbd>S</kbd> save &nbsp; <kbd>Esc</kbd> discard</div>
+      </div>
+
+      <div class="card" style="padding:0;border:none;background:transparent">
+        <div class="stats">
+          <div class="stat"><div class="k">Today</div><div class="v" id="s-today">0m</div></div>
+          <div class="stat"><div class="k">This week</div><div class="v" id="s-week">0m</div></div>
+          <div class="stat"><div class="k">This month</div><div class="v" id="s-month">0m</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="day-head">
+          <div class="day-date" id="day-date">Today</div>
+          <div class="day-total" id="day-total">0m</div>
+        </div>
+        <ul class="entries" id="entries"></ul>
+        <div class="addrow">
+          <input class="f-name" id="add-name" placeholder="Entry name" autocomplete="off">
+          <input class="f-dur" id="add-dur" placeholder="1h 30m" autocomplete="off">
+          <button id="add-btn">Add</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div>
+      <div class="card">
+        <div class="cal-head">
+          <button class="nav" id="prev">‹</button>
+          <button class="nav" id="next">›</button>
+          <div class="cal-month" id="cal-month">—</div>
+          <div class="spacer"></div>
+          <div class="cal-total" id="cal-total"></div>
+        </div>
+        <div class="dow"><div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div></div>
+        <div class="grid" id="grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-title">Recent days</div></div>
+        <ul class="recent" id="recent"></ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const KEY = "nyfe-timer-v1";
+
+  // ---------- state ----------
+  // entries: {id, date:'YYYY-MM-DD', seconds, label, start, end}
+  // active:  {startedAt|null, accumulatedMs, label}  -- startedAt null means paused
+  let state = load();
+  let selected = todayKey();
+  let calCursor = firstOfMonth(new Date());
+  let editingId = null;
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return { entries: [], active: null };
+      const s = JSON.parse(raw);
+      if (!s || !Array.isArray(s.entries)) return { entries: [], active: null };
+      return { entries: s.entries, active: s.active || null };
+    } catch (e) {
+      console.warn("load failed", e);
+      return { entries: [], active: null };
+    }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (e) { toast("Could not save — storage blocked"); }
+  }
+
+  // ---------- date helpers ----------
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function keyOf(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function todayKey() { return keyOf(new Date()); }
+  function dateFromKey(k) { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); }
+  function firstOfMonth(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
+  function startOfWeek(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - x.getDay()); return x; }
+
+  // ---------- formatting ----------
+  function clockStr(ms) {
+    const t = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+    return h + ":" + pad(m) + ":" + pad(s);
+  }
+  function human(sec) {
+    sec = Math.round(sec);
+    if (sec <= 0) return "0m";
+    const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+    if (h && m) return h + "h " + m + "m";
+    if (h) return h + "h";
+    if (m) return m + "m";
+    return sec + "s";
+  }
+  function clockOfDay(ms) {
+    const d = new Date(ms), h = d.getHours();
+    return (h % 12 || 12) + ":" + pad(d.getMinutes()) + (h < 12 ? "am" : "pm");
+  }
+  function longDate(k) {
+    const d = dateFromKey(k);
+    const s = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    if (k === todayKey()) return "Today · " + s;
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    if (k === keyOf(y)) return "Yesterday · " + s;
+    return s;
+  }
+
+  // "1h 30m" | "90m" | "1:30" | "1:30:00" | "45" (minutes) -> seconds
+  function parseDuration(str) {
+    const t = (str || "").trim().toLowerCase();
+    if (!t) return null;
+    if (/^\d+(:\d{1,2}){1,2}$/.test(t)) {
+      const p = t.split(":").map(Number);
+      return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 3600 + p[1] * 60;
+    }
+    let sec = 0, hit = false;
+    const re = /(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|s|sec|secs|seconds)?/g;
+    let mt;
+    while ((mt = re.exec(t)) !== null) {
+      if (!mt[0].trim()) continue;
+      const v = parseFloat(mt[1]); const u = mt[2] || "m";
+      if (u[0] === "h") sec += v * 3600;
+      else if (u[0] === "s") sec += v;
+      else sec += v * 60;
+      hit = true;
+    }
+    return hit ? Math.round(sec) : null;
+  }
+
+  // ---------- entry ops ----------
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+  function totalFor(k) {
+    let n = 0;
+    for (const e of state.entries) if (e.date === k) n += e.seconds;
+    return n;
+  }
+  function totalsByDate() {
+    const m = Object.create(null);
+    for (const e of state.entries) m[e.date] = (m[e.date] || 0) + e.seconds;
+    return m;
+  }
+  function totalBetween(startDate, endDate) {
+    const a = keyOf(startDate), b = keyOf(endDate);
+    let n = 0;
+    for (const e of state.entries) if (e.date >= a && e.date <= b) n += e.seconds;
+    return n;
+  }
+
+  // Split a run across local midnights so each day gets its own entry.
+  function addSession(startMs, endMs, label) {
+    let cur = startMs, added = 0;
+    while (cur < endMs) {
+      const d = new Date(cur);
+      const nextMidnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+      const stop = Math.min(nextMidnight, endMs);
+      const sec = Math.round((stop - cur) / 1000);
+      if (sec > 0) {
+        state.entries.push({ id: uid(), date: keyOf(new Date(cur)), seconds: sec, label: label || "", start: cur, end: stop });
+        added++;
+      }
+      cur = stop;
+    }
+    return added;
+  }
+
+  // ---------- timer ----------
+  function elapsedMs() {
+    const a = state.active;
+    if (!a) return 0;
+    return a.accumulatedMs + (a.startedAt ? Date.now() - a.startedAt : 0);
+  }
+  function isRunning() { return !!(state.active && state.active.startedAt); }
+
+  function startTimer() {
+    if (!state.active) state.active = { startedAt: Date.now(), accumulatedMs: 0, label: $label.value.trim(), firstStart: Date.now() };
+    else state.active.startedAt = Date.now();
+    save(); render(); tick();
+  }
+  function pauseTimer() {
+    const a = state.active;
+    if (!a || !a.startedAt) return;
+    a.accumulatedMs += Date.now() - a.startedAt;
+    a.startedAt = null;
+    save(); render(); tick();
+  }
+  function saveTimer() {
+    const a = state.active;
+    if (!a) return;
+    const total = elapsedMs();
+    if (total < 1000) { toast("Too short to save"); return; }
+    const end = Date.now();
+    const start = a.firstStart && a.firstStart < end ? a.firstStart : end - total;
+    // Attribute the elapsed time to the wall-clock span it covers, capped at the real span.
+    const span = end - start;
+    const from = span >= total ? end - total : start;
+    const n = addSession(from, end, $label.value.trim() || a.label || "");
+    state.active = null;
+    save();
+    selected = todayKey();
+    calCursor = firstOfMonth(new Date());
+    render(); tick();
+    toast(n > 1 ? "Saved across " + n + " days" : "Saved " + human(total / 1000));
+  }
+  function discardTimer() {
+    if (!state.active) return;
+    if (elapsedMs() > 60000 && !confirm("Discard " + clockStr(elapsedMs()) + "?")) return;
+    state.active = null;
+    save(); render(); tick();
+    toast("Discarded");
+  }
+
+  // ---------- DOM ----------
+  const $ = id => document.getElementById(id);
+  const $clock = $("clock"), $label = $("label"), $main = $("btn-main"),
+        $save = $("btn-save"), $discard = $("btn-discard"),
+        $grid = $("grid"), $entries = $("entries"), $recent = $("recent"), $toast = $("toast");
+
+  function tick() {
+    const ms = elapsedMs();
+    const t = Math.floor(ms / 1000);
+    $clock.innerHTML = clockStr(ms) + (state.active ? '<span class="ms">.' + Math.floor((ms % 1000) / 100) + "</span>" : "");
+    $clock.classList.toggle("live", isRunning());
+    document.title = state.active ? (clockStr(ms) + (isRunning() ? " · " : " ⏸ ") + "nyfe timer") : "nyfe timer";
+
+    // live-add running time to the today/week/month stats
+    const live = state.active ? t : 0;
+    const now = new Date();
+    $("s-today").textContent = human(totalFor(todayKey()) + live);
+    $("s-week").textContent = human(totalBetween(startOfWeek(now), now) + live);
+    $("s-month").textContent = human(totalBetween(firstOfMonth(now), now) + live);
+    for (const el of document.querySelectorAll(".stat .v")) el.classList.toggle("zero", el.textContent === "0m");
+    if (selected === todayKey()) $("day-total").textContent = human(totalFor(selected) + live);
+  }
+
+  function render() {
+    // controls
+    $main.textContent = isRunning() ? "Pause" : (state.active ? "Resume" : "Start");
+    $main.className = "btn " + (isRunning() ? "btn-line" : "btn-primary");
+    $save.disabled = !state.active;
+    $discard.disabled = !state.active;
+    if (state.active && !$label.matches(":focus") && state.active.label && !$label.value) $label.value = state.active.label;
+
+    renderCalendar();
+    renderDay();
+    renderRecent();
+  }
+
+  function heat(sec, max) {
+    if (!sec) return "";
+    const r = Math.min(1, sec / (max || 1));
+    return "background:rgba(192,133,66," + (0.10 + r * 0.30).toFixed(3) + ")";
+  }
+
+  function renderCalendar() {
+    const totals = totalsByDate();
+    const y = calCursor.getFullYear(), m = calCursor.getMonth();
+    $("cal-month").textContent = calCursor.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+    const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate();
+    let monthSec = 0, max = 0;
+    for (let d = 1; d <= days; d++) { const v = totals[keyOf(new Date(y, m, d))] || 0; monthSec += v; if (v > max) max = v; }
+    $("cal-total").textContent = monthSec ? human(monthSec) : "";
+
+    const tk = todayKey();
+    let html = "";
+    for (let i = 0; i < first.getDay(); i++) html += '<div class="day blank"></div>';
+    for (let d = 1; d <= days; d++) {
+      const k = keyOf(new Date(y, m, d));
+      const sec = totals[k] || 0;
+      const cls = ["day"];
+      if (sec) cls.push("has");
+      if (k === tk) cls.push("today");
+      if (k === selected) cls.push("sel");
+      if (k > tk) cls.push("future");
+      html += '<button class="' + cls.join(" ") + '" data-k="' + k + '" style="' + heat(sec, max) + '">' +
+              '<span class="n">' + d + "</span>" +
+              (sec ? '<span class="t">' + human(sec) + "</span>" : "") +
+              "</button>";
+    }
+    $grid.innerHTML = html;
+  }
+
+  function renderDay() {
+    $("day-date").textContent = longDate(selected);
+    $("day-total").textContent = human(totalFor(selected));
+
+    const list = state.entries.filter(e => e.date === selected)
+                              .sort((a, b) => (a.start || 0) - (b.start || 0));
+    if (!list.length) { $entries.innerHTML = '<li class="empty">No time logged on this day.</li>'; return; }
+
+    $entries.innerHTML = list.map(e => {
+      if (e.id === editingId) {
+        return '<li class="entry"><form class="edit-form" data-id="' + e.id + '">' +
+          '<input class="e-name" value="' + esc(e.label) + '" placeholder="Entry name">' +
+          '<input class="e-dur" value="' + human(e.seconds) + '">' +
+          '<button class="icon" type="submit" title="Save">✓</button>' +
+          '<button class="icon" type="button" data-cancel="1" title="Cancel">✕</button>' +
+          "</form></li>";
+      }
+      const when = e.start && e.end ? clockOfDay(e.start) + " – " + clockOfDay(e.end) : "manual";
+      return '<li class="entry">' +
+        '<div class="txt"><div class="name' + (e.label ? "" : " none") + '">' + esc(e.label || "Untitled") + "</div>" +
+        '<div class="when">' + when + "</div></div>" +
+        '<div class="dur">' + human(e.seconds) + "</div>" +
+        '<div class="acts">' +
+          '<button class="icon" data-edit="' + e.id + '" title="Edit">✎</button>' +
+          '<button class="icon del" data-del="' + e.id + '" title="Delete">✕</button>' +
+        "</div></li>";
+    }).join("");
+  }
+
+  function renderRecent() {
+    const totals = totalsByDate();
+    const keys = Object.keys(totals).sort().reverse().slice(0, 7);
+    if (!keys.length) { $recent.innerHTML = '<li><span class="d">Nothing logged yet.</span></li>'; return; }
+    $recent.innerHTML = keys.map(k =>
+      '<li class="pick" data-k="' + k + '"><span class="d">' + longDate(k) + '</span><span class="v">' + human(totals[k]) + "</span></li>"
+    ).join("");
+  }
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+  let toastT;
+  function toast(msg) {
+    $toast.textContent = msg; $toast.classList.add("on");
+    clearTimeout(toastT); toastT = setTimeout(() => $toast.classList.remove("on"), 1900);
+  }
+
+  function selectDay(k) {
+    selected = k;
+    editingId = null;
+    const d = dateFromKey(k);
+    if (d.getMonth() !== calCursor.getMonth() || d.getFullYear() !== calCursor.getFullYear()) calCursor = firstOfMonth(d);
+    render(); tick();
+  }
+
+  // ---------- events ----------
+  $main.onclick = () => isRunning() ? pauseTimer() : startTimer();
+  $save.onclick = saveTimer;
+  $discard.onclick = discardTimer;
+  $label.oninput = () => { if (state.active) { state.active.label = $label.value.trim(); save(); } };
+
+  $("prev").onclick = () => { calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() - 1, 1); renderCalendar(); };
+  $("next").onclick = () => { calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() + 1, 1); renderCalendar(); };
+
+  $grid.onclick = ev => { const b = ev.target.closest(".day[data-k]"); if (b) selectDay(b.dataset.k); };
+  $recent.onclick = ev => { const li = ev.target.closest("li[data-k]"); if (li) selectDay(li.dataset.k); };
+
+  $entries.onclick = ev => {
+    const del = ev.target.closest("[data-del]");
+    if (del) {
+      const e = state.entries.find(x => x.id === del.dataset.del);
+      if (e && (e.seconds < 300 || confirm("Delete " + human(e.seconds) + (e.label ? ' "' + e.label + '"' : "") + "?"))) {
+        state.entries = state.entries.filter(x => x.id !== del.dataset.del);
+        save(); render(); tick(); toast("Deleted");
+      }
+      return;
+    }
+    const ed = ev.target.closest("[data-edit]");
+    if (ed) { editingId = ed.dataset.edit; renderDay(); const i = $entries.querySelector(".e-name"); if (i) { i.focus(); i.select(); } return; }
+    if (ev.target.closest("[data-cancel]")) { editingId = null; renderDay(); }
+  };
+
+  $entries.onsubmit = ev => {
+    const f = ev.target.closest(".edit-form");
+    if (!f) return;
+    ev.preventDefault();
+    const e = state.entries.find(x => x.id === f.dataset.id);
+    if (e) {
+      const sec = parseDuration(f.querySelector(".e-dur").value);
+      if (sec === null || sec <= 0) { toast("Try 1h 30m, 90m or 1:30"); return; }
+      e.label = f.querySelector(".e-name").value.trim();
+      if (sec !== e.seconds) { e.seconds = sec; if (e.start) e.end = e.start + sec * 1000; }
+      save();
+    }
+    editingId = null;
+    render(); tick();
+  };
+
+  $("add-btn").onclick = addManual;
+  $("add-dur").onkeydown = ev => { if (ev.key === "Enter") addManual(); };
+  $("add-name").onkeydown = ev => { if (ev.key === "Enter") $("add-dur").focus(); };
+
+  function addManual() {
+    const sec = parseDuration($("add-dur").value);
+    if (sec === null || sec <= 0) { toast("Enter a duration like 1h 30m, 90m or 1:30"); $("add-dur").focus(); return; }
+    state.entries.push({ id: uid(), date: selected, seconds: sec, label: $("add-name").value.trim(), start: null, end: null });
+    save();
+    $("add-name").value = ""; $("add-dur").value = "";
+    render(); tick();
+    toast("Added " + human(sec) + " to " + longDate(selected).replace(/ · .*/, ""));
+  }
+
+  // export / import
+  $("btn-export").onclick = () => {
+    const rows = [["date", "label", "seconds", "hours", "start", "end"]];
+    for (const e of [...state.entries].sort((a, b) => a.date.localeCompare(b.date) || (a.start || 0) - (b.start || 0)))
+      rows.push([e.date, '"' + String(e.label || "").replace(/"/g, '""') + '"', e.seconds, (e.seconds / 3600).toFixed(3),
+                 e.start ? new Date(e.start).toISOString() : "", e.end ? new Date(e.end).toISOString() : ""]);
+    dl("nyfe-timer-" + todayKey() + ".csv", rows.map(r => r.join(",")).join("\n"), "text/csv");
+    dl("nyfe-timer-" + todayKey() + ".json", JSON.stringify({ entries: state.entries }, null, 2), "application/json");
+    toast("Exported CSV + JSON backup");
+  };
+  function dl(name, text, type) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  $("btn-import").onclick = () => $("file-import").click();
+  $("file-import").onchange = ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const data = JSON.parse(r.result);
+        const incoming = Array.isArray(data) ? data : data.entries;
+        if (!Array.isArray(incoming)) throw new Error("no entries");
+        const have = new Set(state.entries.map(e => e.id));
+        let n = 0;
+        for (const e of incoming) {
+          if (!e || !e.date || !(e.seconds > 0)) continue;
+          if (e.id && have.has(e.id)) continue;
+          state.entries.push({ id: e.id || uid(), date: e.date, seconds: Math.round(e.seconds), label: e.label || "", start: e.start || null, end: e.end || null });
+          n++;
+        }
+        save(); render(); tick();
+        toast(n ? "Imported " + n + " entries" : "Nothing new to import");
+      } catch (err) { toast("That file didn't parse"); }
+      ev.target.value = "";
+    };
+    r.readAsText(f);
+  };
+
+  // keyboard
+  document.addEventListener("keydown", ev => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (ev.key === "Escape") { if (typing) document.activeElement.blur(); else discardTimer(); return; }
+    if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.code === "Space") { ev.preventDefault(); isRunning() ? pauseTimer() : startTimer(); }
+    else if (ev.key === "s" || ev.key === "S") { ev.preventDefault(); saveTimer(); }
+  });
+
+  // keep persisted state fresh (so a crash/close loses at most a few seconds of context)
+  setInterval(() => { if (state.active) save(); }, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { render(); tick(); } });
+  window.addEventListener("storage", ev => { if (ev.key === KEY) { state = load(); render(); tick(); } });
+
+  // roll the calendar/selection over at midnight
+  let lastDay = todayKey();
+  setInterval(() => { if (todayKey() !== lastDay) { lastDay = todayKey(); render(); } }, 30000);
+
+  render();
+  tick();
+  setInterval(tick, 100);
+})();
+</script>
+</body>
+</html>
